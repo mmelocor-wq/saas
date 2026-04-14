@@ -1,0 +1,181 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Plan {
+  FREE
+  PRO
+  BUSINESS
+}
+
+enum StrategyMode {
+  AGRESSIVO
+  EQUILIBRADO
+  PREMIUM
+}
+
+model User {
+  id              String               @id @default(cuid())
+  name            String?
+  email           String               @unique
+  emailVerified   DateTime?
+  image           String?
+  passwordHash    String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  accounts        Account[]
+  sessions        Session[]
+  products        Product[]
+  profiles        MarketplaceProfile[]
+  simulations     PricingSimulation[]
+  strategies      PricingStrategy[]
+  settings        UserSettings?
+  alerts          Alert[]
+  subscriptions   Subscription[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Product {
+  id                   String              @id @default(cuid())
+  userId               String
+  name                 String
+  sku                  String
+  category             String
+  saleChannel          String
+  productCost          Decimal             @db.Decimal(10,2)
+  shippingCost         Decimal             @db.Decimal(10,2)
+  packagingCost        Decimal             @db.Decimal(10,2)
+  operationalCost      Decimal             @db.Decimal(10,2)
+  taxPercent           Decimal             @db.Decimal(5,2)
+  marketplaceFeePct    Decimal             @db.Decimal(5,2)
+  fixedFee             Decimal             @db.Decimal(10,2)
+  commissionPct        Decimal             @db.Decimal(5,2)
+  adsPct               Decimal             @db.Decimal(5,2)
+  discountPct          Decimal             @db.Decimal(5,2)
+  cashback             Decimal             @db.Decimal(10,2)
+  returnRatePct        Decimal             @db.Decimal(5,2)
+  desiredMarginPct     Decimal             @db.Decimal(5,2)
+  competitorPrice      Decimal?            @db.Decimal(10,2)
+  notes                String?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  simulations          PricingSimulation[]
+
+  @@unique([userId, sku])
+}
+
+model MarketplaceProfile {
+  id                String   @id @default(cuid())
+  userId            String
+  name              String
+  channelKey        String
+  feePercent        Decimal  @db.Decimal(5,2)
+  fixedFee          Decimal  @db.Decimal(10,2)
+  adsPercent        Decimal  @db.Decimal(5,2)
+  taxPercent        Decimal  @db.Decimal(5,2)
+  notes             String?
+  isDefault         Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PricingStrategy {
+  id                     String       @id @default(cuid())
+  userId                  String
+  name                   String
+  mode                   StrategyMode
+  priceMultiplier        Decimal      @db.Decimal(5,2)
+  targetMarginAdjustPct  Decimal      @db.Decimal(5,2)
+  notes                  String?
+  createdAt              DateTime     @default(now())
+  user                   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PricingSimulation {
+  id                    String   @id @default(cuid())
+  userId                String
+  productId             String?
+  productSnapshot       Json
+  strategyMode          StrategyMode
+  channel               String
+  suggestedPrice        Decimal  @db.Decimal(10,2)
+  minimumPrice          Decimal  @db.Decimal(10,2)
+  netProfit             Decimal  @db.Decimal(10,2)
+  netMarginPct          Decimal  @db.Decimal(5,2)
+  totalCosts            Decimal  @db.Decimal(10,2)
+  alerts                Json?
+  createdAt             DateTime @default(now())
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product               Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+}
+
+model Subscription {
+  id                String   @id @default(cuid())
+  userId            String
+  plan              Plan     @default(FREE)
+  status            String   @default("active")
+  stripeCustomerId  String?
+  stripePriceId     String?
+  currentPeriodEnd  DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserSettings {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  storeName          String?
+  targetMarginPct    Decimal  @db.Decimal(5,2)
+  currency           String   @default("BRL")
+  salesChannels      String[]
+  commonCosts        Json?
+  onboardingDone     Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Alert {
+  id            String   @id @default(cuid())
+  userId        String
+  productId     String?
+  title         String
+  severity      String
+  message       String
+  resolved      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
